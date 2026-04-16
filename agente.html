@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Airmate Demo</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ── CONFIGURACIÓN VISUAL — editar aquí ── */
+:root {
+  --pri: #0c1e3d;   /* color principal */
+  --acc: #22c55e;   /* color acento    */
+  --acc2: #16a34a;
+  --txt: #0f172a;
+  --gray: #64748b;
+  --bg: #f8fafc;
+  --rad: 14px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',sans-serif;background:var(--bg);color:var(--txt);}
+
+/* NAV */
+nav{background:var(--pri);padding:0 32px;height:60px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;}
+.nav-logo{color:#fff;font-weight:800;font-size:18px;letter-spacing:.03em;display:flex;align-items:center;gap:8px;}
+.nav-dot{width:28px;height:28px;background:var(--acc);border-radius:8px;display:grid;place-items:center;}
+.nav-dot svg{width:14px;height:14px;}
+.nav-cta{background:var(--acc);color:#fff;border:none;padding:8px 20px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;}
+
+/* HERO */
+.hero{background:linear-gradient(135deg,var(--pri) 0%,#1a3560 100%);color:#fff;padding:80px 32px 90px;text-align:center;}
+.hero h1{font-size:clamp(28px,5vw,52px);font-weight:800;line-height:1.15;max-width:680px;margin:0 auto 20px;}
+.hero h1 span{color:var(--acc);}
+.hero p{font-size:18px;color:rgba(255,255,255,.7);max-width:480px;margin:0 auto 36px;}
+.hero-btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;}
+.btn-acc{background:var(--acc);color:#fff;border:none;padding:14px 32px;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;transition:.2s;}
+.btn-acc:hover{background:var(--acc2);transform:translateY(-2px);}
+.btn-out{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.3);padding:14px 32px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;}
+
+/* SERVICIOS */
+.sec{padding:70px 32px;max-width:1000px;margin:0 auto;}
+.sec-title{text-align:center;font-size:28px;font-weight:800;margin-bottom:8px;}
+.sec-sub{text-align:center;color:var(--gray);font-size:16px;margin-bottom:48px;}
+.services-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;}
+.svc-card{background:#fff;border:1.5px solid #e2e8f0;border-radius:var(--rad);padding:24px 20px;text-align:center;transition:.2s;cursor:pointer;}
+.svc-card:hover{border-color:var(--acc);transform:translateY(-4px);box-shadow:0 8px 24px rgba(34,197,94,.15);}
+.svc-emoji{font-size:36px;margin-bottom:12px;}
+.svc-name{font-weight:700;font-size:15px;margin-bottom:6px;}
+.svc-info{color:var(--gray);font-size:13px;}
+.svc-price{color:var(--acc2);font-weight:700;font-size:15px;margin-top:8px;}
+
+/* CHAT BUTTON */
+#chat-btn{
+  position:fixed;bottom:24px;right:24px;width:60px;height:60px;
+  background:var(--acc);border-radius:50%;border:none;cursor:pointer;
+  box-shadow:0 6px 24px rgba(34,197,94,.5);z-index:200;
+  display:grid;place-items:center;transition:.2s;
+}
+#chat-btn:hover{transform:scale(1.1);}
+#chat-btn svg{width:28px;height:28px;}
+#chat-dot{
+  position:absolute;top:2px;right:2px;width:14px;height:14px;
+  background:#ef4444;border-radius:50%;border:2px solid #fff;
+  display:none;animation:pulse 1.5s infinite;
+}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.2)}}
+
+/* CHAT PANEL */
+#chat-panel{
+  position:fixed;bottom:96px;right:24px;width:380px;
+  background:#fff;border-radius:20px;box-shadow:0 20px 60px rgba(0,0,0,.18);
+  z-index:200;display:none;flex-direction:column;overflow:hidden;
+  max-height:580px;
+}
+.chat-header{
+  background:var(--pri);padding:16px 20px;display:flex;align-items:center;gap:12px;
+}
+.chat-avatar{width:40px;height:40px;border-radius:50%;background:var(--acc);display:grid;place-items:center;font-size:18px;flex-shrink:0;}
+.chat-header-info h4{color:#fff;font-weight:700;font-size:15px;}
+.chat-header-info p{color:rgba(255,255,255,.6);font-size:12px;}
+.chat-status{width:8px;height:8px;background:var(--acc);border-radius:50%;display:inline-block;margin-right:4px;}
+#chat-close{margin-left:auto;background:none;border:none;color:rgba(255,255,255,.6);cursor:pointer;font-size:20px;line-height:1;}
+
+#chat-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;}
+
+/* BURBUJAS */
+.msg{max-width:88%;display:flex;flex-direction:column;gap:4px;}
+.msg.bot{align-self:flex-start;}
+.msg.user{align-self:flex-end;}
+.bubble{padding:10px 14px;border-radius:16px;font-size:14px;line-height:1.5;}
+.msg.bot .bubble{background:#f1f5f9;color:var(--txt);border-bottom-left-radius:4px;}
+.msg.user .bubble{background:var(--acc);color:#fff;border-bottom-right-radius:4px;}
+.msg-time{font-size:11px;color:var(--gray);}
+.msg.user .msg-time{text-align:right;}
+
+/* CARDS ESTRUCTURADAS */
+.card-msg{
+  background:#fff;border:1.5px solid #e2e8f0;border-radius:14px;
+  padding:16px;font-size:14px;max-width:92%;align-self:flex-start;
+  box-shadow:0 2px 8px rgba(0,0,0,.06);
+}
+.card-msg h5{font-weight:700;font-size:14px;margin-bottom:12px;color:var(--pri);}
+.card-options{display:flex;flex-direction:column;gap:8px;}
+.card-opt{
+  background:var(--bg);border:1.5px solid #e2e8f0;border-radius:10px;
+  padding:10px 14px;cursor:pointer;display:flex;align-items:center;
+  gap:10px;font-size:14px;font-weight:500;transition:.15s;text-align:left;
+  width:100%;
+}
+.card-opt:hover{border-color:var(--acc);background:rgba(34,197,94,.05);}
+.card-opt .opt-emoji{font-size:20px;flex-shrink:0;}
+.card-opt .opt-info{flex:1;}
+.card-opt .opt-name{font-weight:600;font-size:14px;}
+.card-opt .opt-detail{font-size:12px;color:var(--gray);}
+.card-opt .opt-price{font-weight:700;color:var(--acc2);font-size:13px;white-space:nowrap;}
+
+/* FORMULARIO TARJETA */
+.card-form{display:flex;flex-direction:column;gap:10px;}
+.card-form label{font-size:12px;font-weight:600;color:var(--gray);text-transform:uppercase;letter-spacing:.04em;}
+.card-form input,.card-form select{
+  width:100%;padding:10px 12px;border:1.5px solid #e2e8f0;border-radius:8px;
+  font-size:14px;font-family:inherit;outline:none;transition:.15s;
+}
+.card-form input:focus,.card-form select:focus{border-color:var(--acc);}
+.card-form .btn-confirm{
+  background:var(--acc);color:#fff;border:none;padding:12px;border-radius:10px;
+  font-size:14px;font-weight:700;cursor:pointer;margin-top:4px;transition:.15s;
+}
+.card-form .btn-confirm:hover{background:var(--acc2);}
+
+.confirm-card{background:rgba(34,197,94,.08);border:1.5px solid var(--acc);border-radius:14px;padding:16px;}
+.confirm-card h5{color:var(--acc2);font-weight:700;margin-bottom:10px;font-size:15px;}
+.confirm-row{display:flex;justify-content:space-between;font-size:13px;padding:4px 0;border-bottom:1px solid rgba(0,0,0,.05);}
+.confirm-row:last-child{border:none;}
+.confirm-row span:first-child{color:var(--gray);}
+.confirm-row span:last-child{font-weight:600;}
+
+/* INPUT CHAT */
+.chat-input-area{padding:12px;border-top:1px solid #f1f5f9;display:flex;gap:8px;align-items:center;}
+#chat-input{
+  flex:1;padding:10px 14px;border:1.5px solid #e2e8f0;border-radius:10px;
+  font-size:14px;font-family:inherit;outline:none;resize:none;
+  max-height:80px;
+}
+#chat-input:focus{border-color:var(--acc);}
+#chat-send{
+  background:var(--acc);border:none;border-radius:10px;width:40px;height:40px;
+  cursor:pointer;display:grid;place-items:center;flex-shrink:0;
+}
+#chat-send svg{width:18px;height:18px;}
+
+/* TYPING */
+.typing-dots{display:flex;gap:4px;padding:12px 14px;align-items:center;}
+.typing-dots span{width:7px;height:7px;background:var(--gray);border-radius:50%;animation:dot .8s infinite;}
+.typing-dots span:nth-child(2){animation-delay:.15s;}
+.typing-dots span:nth-child(3){animation-delay:.3s;}
+@keyframes dot{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+
+@media(max-width:420px){
+  #chat-panel{width:calc(100vw - 20px);right:10px;bottom:84px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ CONFIGURA TU NEGOCIO AQUÍ ══════════════════════════════════ -->
+<script>
+const BIZ = {
+  slug:       'clinica-premium',
+  name:       'Clínica Estética Dra. Lucía',
+  agentName:  'Lucía',
+  agentEmoji: '💆',
+  greeting:   '¡Hola! Soy Lucía 👋 Asesora de Clínica Estética Dra. Lucía. ¿En qué puedo ayudarte hoy?',
+  whatsapp:   '+34600000000',
+  services: [
+    { id:'s1', name:'Consulta inicial',    emoji:'🩺', duration:30,  price:0,   desc:'Valoración gratuita y personalizada' },
+    { id:'s2', name:'Medicina estética',   emoji:'✨', duration:60,  price:120, desc:'Tratamientos faciales y corporales' },
+    { id:'s3', name:'Limpieza facial',     emoji:'🌿', duration:45,  price:55,  desc:'Limpieza profunda + hidratación' },
+    { id:'s4', name:'Lifting sin cirugía', emoji:'💎', duration:90,  price:180, desc:'Tensado facial no invasivo' },
+    { id:'s5', name:'Tratamiento corporal',emoji:'🏃', duration:75,  price:95,  desc:'Reducción de grasa y tonificación' },
+  ]
+};
+const SB_URL = 'https://vjofxmfwdybktpwiuanc.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZqb2Z4bWZ3ZHlia3Rwd2l1YW5jIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ0NzU5NDYsImV4cCI6MjA5MDA1MTk0Nn0.ixU-33c0FEkO7F5xjWb3YHkvj_pQuR0gsJETrGA8ZTE';
+const PROXY  = 'https://bot-airmate-1.vercel.app/api/chat';
+const API_KEY= '';
+
+// ── EMAILJS — credenciales Airmate ──────────────────────────
+const EJ_PUBLIC_KEY  = 'i4iBVVP-BkUOOwBE9';
+const EJ_SERVICE_ID  = 'service_npmjvvf';
+const EJ_TEMPLATE_ID = 'template_qnip0mc';
+// ────────────────────────────────────────────────────────────
+</script>
+<!-- ═══════════════════════════════════════════════════════════════ -->
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <div class="nav-dot"><svg fill="#fff" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg></div>
+    <span id="biz-name-nav">Cargando...</span>
+  </div>
+  <span style="color:rgba(255,255,255,.6);font-size:13px;margin-right:8px;">desde <strong style="color:var(--acc);">49€/mes</strong></span>
+  <button class="nav-cta" onclick="openChat()">Hablar con el agente →</button>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <h1>Tu agente IA<br><span>24/7.</span><br>Siempre disponible.</h1>
+  <p>Reserva citas, resuelve dudas y captura clientes — todo automatizado desde 49€/mes.</p>
+  <div class="hero-btns">
+    <button class="btn-acc" onclick="openChat('cita')">📅 Reservar cita →</button>
+    <button class="btn-out" onclick="openChat()">💬 Hacer una pregunta</button>
+  </div>
+</section>
+
+<!-- SERVICIOS -->
+<section class="sec">
+  <h2 class="sec-title">Nuestros servicios</h2>
+  <p class="sec-sub">Haz clic en cualquier servicio para reservar directamente</p>
+  <div class="services-grid" id="services-grid"></div>
+</section>
+
+<!-- CHAT BUTTON -->
+<button id="chat-btn" onclick="toggleChat()">
+  <div id="chat-dot"></div>
+  <svg fill="none" stroke="#fff" stroke-width="2.5" viewBox="0 0 24 24">
+    <path d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+</button>
+
+<!-- CHAT PANEL -->
+<div id="chat-panel">
+  <div class="chat-header">
+    <div class="chat-avatar" id="chat-avatar">💆</div>
+    <div class="chat-header-info">
+      <h4 id="chat-agent-name">Agente</h4>
+      <p><span class="chat-status"></span>En línea ahora</p>
+    </div>
+    <button id="chat-close" onclick="toggleChat()">✕</button>
+  </div>
+  <div id="chat-msgs"></div>
+  <div class="chat-input-area">
+    <textarea id="chat-input" rows="1" placeholder="Escribe tu mensaje..."></textarea>
+    <button id="chat-send" onclick="sendMsg()">
+      <svg fill="none" stroke="#fff" stroke-width="2.5" viewBox="0 0 24 24">
+        <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </div>
+</div>
+
+<script>
+// ══ INIT ══════════════════════════════════════════════════
+const _sb = supabase.createClient(SB_URL, SB_KEY);
+const SESSION_ID = crypto.randomUUID();
+let chatOpen = false, chatStarted = false;
+let leadId = null, appointmentId = null;
+let selectedService = null, selectedDate = null;
+let leadData = { name:'', phone:'', email:'', interest:'' };
+let conversationMode = null; // 'cita' | 'info'
+let chatHistory = [];
+
+// Setup UI from BIZ config
+document.getElementById('biz-name-nav').textContent = BIZ.name;
+document.getElementById('chat-agent-name').textContent = BIZ.agentName;
+document.getElementById('chat-avatar').textContent = BIZ.agentEmoji;
+document.title = BIZ.name;
+
+// Render services grid
+const grid = document.getElementById('services-grid');
+BIZ.services.forEach(s => {
+  const c = document.createElement('div');
+  c.className = 'svc-card';
+  c.innerHTML = `<div class="svc-emoji">${s.emoji}</div>
+    <div class="svc-name">${s.name}</div>
+    <div class="svc-info">${s.desc}</div>
+    <div class="svc-price">${s.price === 0 ? 'Gratis' : s.price+'€'}</div>`;
+  c.onclick = () => openChat('cita', s);
+  grid.appendChild(c);
+});
+
+// Notification dot after 10s
+setTimeout(() => { if(!chatOpen) document.getElementById('chat-dot').style.display='block'; }, 10000);
+
+// ══ CHAT OPEN/CLOSE ═══════════════════════════════════════
+function openChat(mode, preService) {
+  document.getElementById('chat-dot').style.display='none';
+  document.getElementById('chat-panel').style.display='flex';
+  chatOpen = true;
+  if(!chatStarted) { chatStarted=true; startConversation(mode, preService); }
+  else if(mode && !conversationMode) continueWithMode(mode, preService);
+}
+function toggleChat() {
+  chatOpen = !chatOpen;
+  document.getElementById('chat-panel').style.display = chatOpen ? 'flex' : 'none';
+  if(chatOpen && !chatStarted) { chatStarted=true; startConversation(); }
+}
+
+// ══ MENSAJES ══════════════════════════════════════════════
+function now() {
+  return new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+}
+
+function addMsg(type, content, isCard=false) {
+  const msgs = document.getElementById('chat-msgs');
+  const div = document.createElement('div');
+  if(isCard) {
+    div.innerHTML = content;
+  } else {
+    div.className = `msg ${type}`;
+    div.innerHTML = `<div class="bubble">${content}</div><span class="msg-time">${now()}</span>`;
+  }
+  msgs.appendChild(div);
+  msgs.scrollTop = msgs.scrollHeight;
+  return div;
+}
+
+function showTyping() {
+  const msgs = document.getElementById('chat-msgs');
+  const el = document.createElement('div');
+  el.className = 'msg bot'; el.id = 'typing';
+  el.innerHTML = `<div class="bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>`;
+  msgs.appendChild(el); msgs.scrollTop = msgs.scrollHeight;
+  return el;
+}
+function removeTyping() { document.getElementById('typing')?.remove(); }
+
+function botSay(html, delay=700) {
+  return new Promise(res => {
+    const t = showTyping();
+    setTimeout(() => { removeTyping(); addMsg('bot', html); res(); }, delay);
+  });
+}
+
+// ══ FLUJO DE CONVERSACIÓN ═════════════════════════════════
+async function startConversation(mode, preService) {
+  await botSay(BIZ.greeting);
+  await new Promise(r=>setTimeout(r,300));
+  if(mode === 'cita') { conversationMode='cita'; await flowCita(preService); }
+  else {
+    // Arrancar con IA directamente — sin menú de botones
+    conversationMode = 'info';
+  }
+}
+
+async function continueWithMode(mode, preService) {
+  conversationMode = mode;
+  if(mode==='cita') await flowCita(preService);
+}
+
+// ── FLUJO CITA ────────────────────────────────────────────
+async function flowCita(preService) {
+  if(preService) { selectedService = preService; await flowFecha(); return; }
+  await botSay('¡Perfecto! ¿Qué servicio necesitas?', 500);
+  showServicePicker();
+}
+
+function showServicePicker() {
+  let opts = BIZ.services.map(s => `
+    <button class="card-opt" onclick="selectSvc('${s.id}')">
+      <span class="opt-emoji">${s.emoji}</span>
+      <div class="opt-info">
+        <div class="opt-name">${s.name}</div>
+        <div class="opt-detail">${s.desc} · ${s.duration} min</div>
+      </div>
+      <span class="opt-price">${s.price===0?'Gratis':s.price+'€'}</span>
+    </button>`).join('');
+  const card = `<div class="card-msg"><h5>Selecciona el servicio</h5><div class="card-options">${opts}</div></div>`;
+  addMsg('bot', card, true);
+}
+
+async function selectSvc(id) {
+  selectedService = BIZ.services.find(s=>s.id===id);
+  document.querySelectorAll('.card-msg').forEach(c=>c.querySelectorAll('button').forEach(b=>b.disabled=true));
+  addMsg('user', `${selectedService.emoji} ${selectedService.name}`);
+  await flowFecha();
+}
+
+async function flowFecha() {
+  await botSay(`${selectedService.emoji} <strong>${selectedService.name}</strong> — ${selectedService.duration} min${selectedService.price>0?' · '+selectedService.price+'€':' · Gratis'}.<br><br>¿Cuándo te viene bien?`, 600);
+  showDatePicker();
+}
+
+function showDatePicker() {
+  const now = new Date(); now.setDate(now.getDate()+1); now.setHours(9,0,0,0);
+  const min = now.toISOString().slice(0,16);
+  const card = `
+  <div class="card-msg">
+    <h5>📅 Elige fecha y hora</h5>
+    <div class="card-form">
+      <label>Fecha y hora</label>
+      <input type="datetime-local" id="pick-date" min="${min}" value="${min}">
+      <button class="btn-confirm" onclick="confirmDate()">Continuar →</button>
+    </div>
+  </div>`;
+  addMsg('bot', card, true);
+}
+
+async function confirmDate() {
+  const val = document.getElementById('pick-date')?.value;
+  if(!val) return;
+  selectedDate = new Date(val);
+  document.querySelectorAll('.card-msg').forEach(c=>c.querySelectorAll('button,input').forEach(b=>b.disabled=true));
+  const label = selectedDate.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+  const hora = selectedDate.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+  addMsg('user', `📅 ${label} a las ${hora}`);
+  await flowContacto();
+}
+
+async function flowContacto() {
+  await botSay('Casi listo 🙌 Solo necesito tus datos para confirmar:', 600);
+  showContactCard();
+}
+
+function showContactCard() {
+  const card = `
+  <div class="card-msg">
+    <h5>👤 Tus datos</h5>
+    <div class="card-form">
+      <label>Nombre completo</label>
+      <input type="text" id="c-name" placeholder="Ej: María García">
+      <label>Teléfono</label>
+      <input type="tel" id="c-phone" placeholder="Ej: 612 345 678">
+      <label>Email (opcional)</label>
+      <input type="email" id="c-email" placeholder="correo@ejemplo.com">
+      <button class="btn-confirm" onclick="confirmarCita()">✅ Confirmar cita</button>
+    </div>
+  </div>`;
+  addMsg('bot', card, true);
+}
+
+async function confirmarCita() {
+  const name = document.getElementById('c-name')?.value.trim();
+  const phone = document.getElementById('c-phone')?.value.trim();
+  const email = document.getElementById('c-email')?.value.trim();
+  if(!name || !phone) { alert('Por favor rellena nombre y teléfono.'); return; }
+  document.querySelectorAll('.card-msg').forEach(c=>c.querySelectorAll('button,input').forEach(b=>b.disabled=true));
+  leadData = {name,phone,email,interest:selectedService.name};
+  addMsg('user', `${name} · ${phone}`);
+  const t = showTyping();
+  const endsAt = new Date(selectedDate.getTime() + selectedService.duration*60000);
+  try {
+    const {data,error} = await _sb.from('appointments').insert({
+      business_slug: BIZ.slug, client_name: name, client_phone: phone,
+      client_email: email || null, service: selectedService.name,
+      duration_minutes: selectedService.duration,
+      starts_at: selectedDate.toISOString(), ends_at: endsAt.toISOString(),
+      status: 'pending', notes: `Web · ${selectedService.emoji}`
+    }).select('id').single();
+    if(!error) appointmentId = data?.id;
+  } catch(e){}
+  // También guardar como lead
+  await upsertLead('converted');
+  // Enviar email de confirmación si el cliente dio email
+  if(email) await sendConfirmationEmail(name, email, phone);
+  removeTyping();
+  showConfirmCard(name, !!email);
+}
+
+async function sendConfirmationEmail(name, email, phone) {
+  if(!email || EJ_PUBLIC_KEY.startsWith('PEGA')) return; // sin credenciales, silencio
+  try {
+    await emailjs.send(EJ_SERVICE_ID, EJ_TEMPLATE_ID, {
+      // Datos del cliente
+      cliente_nombre:  name,
+      cliente_email:   email,
+      cliente_telefono: phone || '—',
+      // Datos de la cita
+      negocio_nombre:  BIZ.name,
+      servicio:        `${selectedService.emoji} ${selectedService.name}`,
+      duracion:        `${selectedService.duration} min`,
+      precio:          selectedService.price === 0 ? 'Gratis' : `${selectedService.price}€`,
+      fecha:           selectedDate.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'}),
+      hora:            selectedDate.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'}),
+      // Para responder al cliente desde la plantilla
+      reply_to:        email,
+    }, EJ_PUBLIC_KEY);
+  } catch(e) {
+    console.warn('EmailJS error:', e);
+  }
+}
+
+function showConfirmCard(name, emailEnviado=false) {
+  const label = selectedDate.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'});
+  const hora = selectedDate.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+  const card = `
+  <div class="confirm-card">
+    <h5>✅ ¡Cita confirmada, ${name.split(' ')[0]}!</h5>
+    <div class="confirm-row"><span>Servicio</span><span>${selectedService.emoji} ${selectedService.name}</span></div>
+    <div class="confirm-row"><span>Fecha</span><span>${label}</span></div>
+    <div class="confirm-row"><span>Hora</span><span>${hora}</span></div>
+    <div class="confirm-row"><span>Duración</span><span>${selectedService.duration} min</span></div>
+    <div class="confirm-row"><span>Precio</span><span>${selectedService.price===0?'Gratis':selectedService.price+'€'}</span></div>
+  </div>`;
+  addMsg('bot', card, true);
+  const msg = emailEnviado
+    ? 'Te hemos enviado la confirmación por email 📧 ¿Necesitas algo más?'
+    : 'El negocio te confirmará la cita en breve 📞 ¿Necesitas algo más?';
+  setTimeout(()=>{ botSay(msg); conversationMode='info'; },1000);
+}
+
+// ── FLUJO LEAD DIRECTO ────────────────────────────────────
+async function flowLead() {
+  await botSay('¡Perfecto! 🙌 En breve te contactamos. ¿Sobre qué servicio te gustaría información?', 500);
+  showLeadServicePicker();
+}
+
+function showLeadServicePicker() {
+  let opts = BIZ.services.map(s => `
+    <button class="card-opt" onclick="selectLeadService('${s.id}')">
+      <span class="opt-emoji">${s.emoji}</span>
+      <div class="opt-info">
+        <div class="opt-name">${s.name}</div>
+        <div class="opt-detail">${s.desc}</div>
+      </div>
+    </button>`).join('');
+  opts += `<button class="card-opt" onclick="selectLeadService('general')">
+    <span class="opt-emoji">ℹ️</span>
+    <div class="opt-info"><div class="opt-name">Información general</div><div class="opt-detail">No sé aún, quiero más info</div></div>
+  </button>`;
+  const card = `<div class="card-msg"><h5>¿Sobre qué servicio?</h5><div class="card-options">${opts}</div></div>`;
+  addMsg('bot', card, true);
+}
+
+async function selectLeadService(id) {
+  const svc = BIZ.services.find(s=>s.id===id);
+  const interest = svc ? `${svc.emoji} ${svc.name}` : 'Información general';
+  leadData.interest = interest;
+  document.querySelectorAll('.card-msg').forEach(c=>c.querySelectorAll('button').forEach(b=>b.disabled=true));
+  addMsg('user', interest);
+  await botSay('Genial 😊 Solo necesito tus datos y te llamamos hoy mismo:', 600);
+  showLeadCard();
+}
+
+// ── FLUJO INFO / LEADS ─────────────────────────────────────
+async function flowInfo() {
+  await botSay('Con mucho gusto 😊 Cuéntame, ¿qué quieres saber?', 500);
+}
+
+async function sendAIMessage(userText) {
+  chatHistory.push({role:'user',content:userText});
+  const svcList = BIZ.services.map(s=>`${s.name} (${s.duration}min, ${s.price===0?'gratis':s.price+'€'})`).join(', ');
+  const sysPrompt = `Eres ${BIZ.agentName}, agente de ${BIZ.name}. Habla de forma cálida, natural y directa. Máximo 2-3 frases por respuesta.
+Servicios disponibles: ${svcList}.
+Tu objetivo: resolver dudas y cuando el usuario quiera reservar, di EXACTAMENTE la frase: "MOSTRAR_RESERVA" (solo esa palabra, sin nada más).
+Si el usuario quiere dejar sus datos para que le llamen, di EXACTAMENTE: "MOSTRAR_CONTACTO".
+Si se despide, despídete con una frase amable y corta.`;
+  try {
+    const r = await fetch(PROXY, {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        system_prompt: sysPrompt,
+        messages: chatHistory.slice(-8)
+      })
+    });
+    const d = await r.json();
+    const reply = d.reply || '¡Estoy aquí para ayudarte!';
+    chatHistory.push({role:'assistant',content:reply});
+    return reply;
+  } catch(e) {
+    return `Para cualquier consulta puedes escribirnos por WhatsApp: <a href="https://wa.me/${BIZ.whatsapp.replace(/\s+/g,'')}" target="_blank" style="color:var(--acc);font-weight:600;">contactar ahora</a>`;
+  }
+}
+
+// ══ ENVÍO DE MENSAJE LIBRE ════════════════════════════════
+async function sendMsg() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if(!text) return;
+  input.value = '';
+  addMsg('user', text);
+
+  // Si ya estamos en flujo de reserva estructurado, no interrumpir
+  if(conversationMode === 'cita') return;
+
+  // Todo pasa por IA
+  showTyping();
+  const reply = await sendAIMessage(text);
+  removeTyping();
+
+  if(reply.trim() === 'MOSTRAR_RESERVA') {
+    conversationMode = 'cita';
+    await botSay('¡Perfecto! ¿Qué servicio necesitas?', 300);
+    showServicePicker();
+  } else if(reply.trim() === 'MOSTRAR_CONTACTO') {
+    await botSay('Claro, dame un momento 😊', 300);
+    showLeadCard();
+  } else {
+    addMsg('bot', reply);
+    // Guardar como lead tibio si hay conversación
+    if(chatHistory.length >= 2) upsertLead('warm');
+  }
+}
+
+function showLeadCard() {
+  const card = `
+  <div class="card-msg">
+    <h5>📋 Tus datos de contacto</h5>
+    <div class="card-form">
+      <label>Nombre</label>
+      <input type="text" id="l-name" placeholder="Tu nombre">
+      <label>Teléfono</label>
+      <input type="tel" id="l-phone" placeholder="612 345 678">
+      <button class="btn-confirm" onclick="submitLead()">Enviar →</button>
+    </div>
+  </div>`;
+  addMsg('bot', card, true);
+}
+
+async function submitLead() {
+  const name = document.getElementById('l-name')?.value.trim();
+  const phone = document.getElementById('l-phone')?.value.trim();
+  if(!name||!phone){alert('Por favor rellena nombre y teléfono.');return;}
+  document.querySelectorAll('.card-msg').forEach(c=>c.querySelectorAll('button,input').forEach(b=>b.disabled=true));
+  leadData = {name, phone, interest: chatHistory.slice(-4).map(m=>m.content).join(' ').slice(0,200)};
+  addMsg('user', `${name} · ${phone}`);
+  await upsertLead('hot');
+  await botSay(`¡Gracias ${name.split(' ')[0]}! 🙌 Te contactaremos muy pronto. Si necesitas algo urgente, escríbenos por WhatsApp.`, 800);
+}
+
+// ══ SUPABASE LEADS ════════════════════════════════════════
+async function upsertLead(intent='warm') {
+  if(!leadData.name && !leadData.phone) return;
+  const conversation = chatHistory.map(m=>`${m.role==='user'?'Cliente':'Agente'}: ${m.content}`).join('\n').slice(0,2000);
+  const payload = {
+    business_slug: BIZ.slug, name: leadData.name||null, phone: leadData.phone||null,
+    email: leadData.email||null, interest: leadData.interest||null,
+    intent_level: intent, conversation, status: intent==='converted'?'converted':'new',
+    source: 'web'
+  };
+  if(leadId) {
+    await _sb.from('leads').update({...payload,updated_at:new Date().toISOString()}).eq('id',leadId);
+  } else {
+    const {data} = await _sb.from('leads').insert(payload).select('id').single();
+    if(data) leadId = data.id;
+  }
+}
+
+// Guardar lead parcial al cerrar
+window.addEventListener('beforeunload', () => {
+  if(chatHistory.length>=2 && (leadData.phone||leadData.name)) upsertLead('warm');
+});
+
+// Enter para enviar
+document.getElementById('chat-input').addEventListener('keydown', e => {
+  if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendMsg(); }
+});
+</script>
+</body>
+</html>
